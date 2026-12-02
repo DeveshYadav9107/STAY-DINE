@@ -1,15 +1,17 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-serif: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --font-serif: var(--font-cormorant), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
 }
 
 :root {
   --navy: #071A3A;
+  --obsidian: #041026;
   --gold: #C9972B;
+  --gold-hover: #D9AA40;
   --cream: #F5E8C2;
-  --slate-surface: #F8FAFC;
+  --editorial-cream: #FAF6EE;
 }
 
 html {
@@ -18,30 +20,39 @@ html {
 
 body {
   font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
-  background-color: #f8fafc;
-  color: #071a3a;
+  background-color: #FAF6EE;
+  color: #071A3A;
   overflow-x: hidden;
 }
 
 .font-serif-luxury {
-  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+  font-family: var(--font-cormorant), Georgia, "Times New Roman", serif;
 }
 
-/* Custom subtle scrollbars for luxury drawers/modals */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom sleek scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #f1ede4;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(7, 26, 58, 0.25);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #C9972B;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { motion } from "framer-motion";
 import {
   ShieldCheck,
   TrendingUp,
@@ -9,7 +10,6 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
-  Compass,
   BarChart3,
   FileSpreadsheet,
   Video,
@@ -19,6 +19,8 @@ import {
 import { useGavora } from "@/context/GavoraContext";
 import { formatINR } from "@/utils/formatters";
 import SafeImage from "@/components/SafeImage";
+
+const LUXURY_EASE = [0.22, 1, 0.36, 1];
 
 export default function AdminDashboard() {
   const {
@@ -59,8 +61,18 @@ export default function AdminDashboard() {
     [bookings]
   );
 
-  const destinationBreakdown = useMemo(() => {
+  const destinationDemand = useMemo(() => {
+    const destinations = [
+      "Rishikesh",
+      "Mussoorie",
+      "Nainital",
+      "Jim Corbett",
+      "Mukteshwar",
+    ];
     const map = {};
+    destinations.forEach((d) => {
+      map[d] = { location: d, count: 0, revenue: 0 };
+    });
     activeBookings.forEach((b) => {
       if (!map[b.location]) {
         map[b.location] = { location: b.location, count: 0, revenue: 0 };
@@ -69,10 +81,10 @@ export default function AdminDashboard() {
       map[b.location].revenue += b.totalAmount;
     });
     const list = Object.values(map).sort((a, b) => b.revenue - a.revenue);
-    const maxRev = list.length > 0 ? Math.max(...list.map((d) => d.revenue)) : 1;
+    const maxRev = Math.max(1, ...list.map((d) => d.revenue));
     return list.map((item) => ({
       ...item,
-      pct: Math.max(12, Math.round((item.revenue / maxRev) * 100)),
+      pct: item.revenue > 0 ? Math.max(14, Math.round((item.revenue / maxRev) * 100)) : 4,
     }));
   }, [activeBookings]);
 
@@ -87,26 +99,21 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-48px)] bg-[#F8FAFC] flex flex-col lg:flex-row">
-      {/* HQ Sidebar */}
-      <aside className="lg:w-64 bg-[#071A3A] text-white shrink-0 border-r border-[#C9972B]/35">
-        <div className="p-5 border-b border-white/10 flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-[#C9972B] text-[#071A3A] flex items-center justify-center">
-            <Compass className="w-5 h-5" />
+    <div className="min-h-screen pt-10 bg-[#F8FAFC] flex flex-col lg:flex-row">
+      {/* Executive Dark Navy Sidebar */}
+      <aside className="lg:w-64 bg-[#071A3A] text-white shrink-0 border-r border-[#C9972B]/25">
+        <div className="p-5 border-b border-white/10">
+          <div className="font-serif-luxury text-2xl font-semibold tracking-[0.14em] text-[#F5E8C2] leading-none">
+            GAVORA HQ
           </div>
-          <div>
-            <div className="font-serif-luxury text-lg font-bold tracking-wider text-white">
-              GAVORA HQ
-            </div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-[#F5E8C2]">
-              Executive Control
-            </div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.26em] text-[#C9972B] mt-1">
+            Founder Control Panel
           </div>
         </div>
 
-        <nav className="p-3 flex lg:flex-col gap-1.5 overflow-x-auto">
+        <nav className="p-3 flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar">
           {[
-            { id: "all", label: "HQ Command Center", icon: ShieldCheck },
+            { id: "all", label: "Command Overview", icon: ShieldCheck },
             {
               id: "approvals",
               label: "Approval Queue",
@@ -119,7 +126,11 @@ export default function AdminDashboard() {
               icon: FileSpreadsheet,
               badge: cancellationRequestsCount,
             },
-            { id: "analytics", label: "Destination Analytics", icon: BarChart3 },
+            {
+              id: "analytics",
+              label: "Destination Demand",
+              icon: BarChart3,
+            },
           ].map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -127,76 +138,83 @@ export default function AdminDashboard() {
               <button
                 key={item.id}
                 onClick={() => setActiveSection(item.id)}
-                className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`relative flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   active
-                    ? "bg-[#C9972B] text-[#071A3A]"
+                    ? "text-[#071A3A]"
                     : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <span className="flex items-center gap-2.5">
+                {active && (
+                  <motion.span
+                    layoutId="admin-sidebar-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-xl bg-[#C9972B]"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-2.5">
                   <Icon className="w-4 h-4 shrink-0" />
                   <span>{item.label}</span>
                 </span>
-                {item.badge > 0 ? (
+                {item.badge > 0 && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                    className={`relative z-10 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                       active
-                        ? "bg-[#071A3A] text-[#F5E8C2]"
+                        ? "bg-[#041026] text-[#F5E8C2]"
                         : "bg-[#C9972B] text-[#071A3A]"
                     }`}
                   >
                     {item.badge}
                   </span>
-                ) : null}
+                )}
               </button>
             );
           })}
         </nav>
 
-        <div className="hidden lg:block p-4 m-3 mt-6 rounded-xl bg-white/5 border border-[#C9972B]/30 space-y-2.5">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#F5E8C2]">
-            Trust Audit Engine
+        <div className="hidden lg:block p-4 m-3 mt-6 rounded-2xl bg-white/5 border border-white/10 space-y-2.5">
+          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C9972B]">
+            Verification Engine
           </div>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Approving a property immediately publishes it live on the Customer
-            Website with verified badges.
+            Approving a property here publishes it directly to the Customer
+            Curated Collection.
           </p>
           <button
             onClick={() => setActiveRole("customer")}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#C9972B] hover:text-[#F5E8C2] cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#F5E8C2] hover:text-[#C9972B] cursor-pointer"
           >
-            <span>Verify on Customer Site</span>
+            <span>Inspect Live Website</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </aside>
 
-      {/* Main Executive Workspace */}
-      <main className="flex-1 p-4 sm:p-7 lg:p-8 max-w-7xl w-full mx-auto space-y-7">
-        {/* Header */}
+      {/* Main Analytics Canvas */}
+      <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto space-y-7">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#C9972B]">
-              Platform Governance &amp; Economics
+            <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#C9972B]">
+              Executive Governance
             </span>
-            <h1 className="font-serif-luxury text-2xl sm:text-3xl font-semibold text-[#071A3A] mt-0.5">
-              GAVORA HQ Executive Console
+            <h1 className="font-serif-luxury text-3xl sm:text-4xl font-semibold text-[#071A3A] mt-0.5">
+              GAVORA Marketplace Control
             </h1>
           </div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#071A3A] shadow-xs">
+
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#071A3A]/10 text-xs font-semibold text-[#071A3A] shadow-xs">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Uttarakhand Marketplace Live</span>
+            <span>Uttarakhand Network Live</span>
           </div>
         </div>
 
-        {/* Platform KPI Cards */}
+        {/* 4 Platform KPIs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+          <div className="bg-white rounded-2xl p-5 border border-[#071A3A]/10 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500">
-                Total Booking Volume (GMV)
+                Gross Booking Volume
               </span>
-              <div className="w-9 h-9 rounded-xl bg-[#F5E8C2]/70 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#FAF6EE] border border-[#C9972B]/30 flex items-center justify-center">
                 <TrendingUp className="w-4 h-4 text-[#071A3A]" />
               </div>
             </div>
@@ -204,16 +222,16 @@ export default function AdminDashboard() {
               {formatINR(totalGMV)}
             </div>
             <p className="text-[11px] text-emerald-700 font-medium mt-1">
-              Across {activeBookings.length} active transactions
+              {activeBookings.length} active transactions
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+          <div className="bg-white rounded-2xl p-5 border border-[#071A3A]/10 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500">
-                Platform Commission (12%)
+                GAVORA Commission (12%)
               </span>
-              <div className="w-9 h-9 rounded-xl bg-[#F5E8C2]/70 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#FAF6EE] border border-[#C9972B]/30 flex items-center justify-center">
                 <Percent className="w-4 h-4 text-[#071A3A]" />
               </div>
             </div>
@@ -221,16 +239,16 @@ export default function AdminDashboard() {
               {formatINR(totalCommission)}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              12% standard GAVORA take rate
+              Platform net take rate
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+          <div className="bg-white rounded-2xl p-5 border border-[#071A3A]/10 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500">
-                Active Approved Properties
+                Verified Live Properties
               </span>
-              <div className="w-9 h-9 rounded-xl bg-[#F5E8C2]/70 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#FAF6EE] border border-[#C9972B]/30 flex items-center justify-center">
                 <Building2 className="w-4 h-4 text-[#071A3A]" />
               </div>
             </div>
@@ -238,17 +256,17 @@ export default function AdminDashboard() {
               {approvedProperties.length}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Live on Customer Website
+              Published on Customer View
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 border border-[#C9972B]/60 shadow-xs">
+          <div className="bg-white rounded-2xl p-5 border border-[#C9972B]/55 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500">
-                Pending Property Approvals
+                Pending Approvals
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-[#C9972B] text-[#071A3A] text-xs font-bold">
-                {pendingProperties.length} Queue
+                {pendingProperties.length} Live
               </span>
             </div>
             <div className="mt-3 text-2xl font-bold text-[#071A3A]">
@@ -257,27 +275,27 @@ export default function AdminDashboard() {
             <p className="text-[11px] text-amber-700 font-medium mt-1">
               {pendingProperties.length > 0
                 ? "Awaiting GAVORA quality sign-off"
-                : "All submissions reviewed"}
+                : "Queue completely reviewed"}
             </p>
           </div>
         </div>
 
-        {/* Property Approval Queue */}
+        {/* Live Property Approval Queue */}
         {(activeSection === "all" || activeSection === "approvals") && (
-          <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <section className="bg-white rounded-2xl border border-[#071A3A]/10 shadow-xs overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#071A3A]/10 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="font-serif-luxury text-lg font-semibold text-[#071A3A]">
-                    Property Approval Queue
+                  <h2 className="font-serif-luxury text-xl font-semibold text-[#071A3A]">
+                    Live Property Approval Queue
                   </h2>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#F5E8C2] text-[#071A3A] text-xs font-bold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#F5E8C2] text-[#071A3A] text-xs font-bold border border-[#C9972B]/35">
                     {pendingProperties.length} Pending
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Review partner submissions and field videos. Approving pushes
-                  the listing live immediately.
+                  Approving publishes the sanctuary directly onto the Customer
+                  Website grid.
                 </p>
               </div>
             </div>
@@ -285,12 +303,12 @@ export default function AdminDashboard() {
             {pendingProperties.length === 0 ? (
               <div className="p-8 text-center">
                 <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
-                <p className="font-serif-luxury text-base font-semibold text-[#071A3A]">
-                  Approval Queue Clear
+                <p className="font-serif-luxury text-lg font-semibold text-[#071A3A]">
+                  All Pending Listings Reviewed
                 </p>
                 <p className="text-xs text-slate-500 mt-1">
-                  Submit a new property from the Partner Dashboard to see it
-                  appear here in real time.
+                  Submit a property from Partner Portal (Hotelier) to inspect
+                  real-time onboarding here.
                 </p>
               </div>
             ) : (
@@ -298,10 +316,10 @@ export default function AdminDashboard() {
                 {pendingProperties.map((prop) => (
                   <div
                     key={prop.id}
-                    className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:bg-slate-50/70 transition-colors"
+                    className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:bg-[#FAF6EE]/40 transition-colors"
                   >
                     <div className="flex flex-col sm:flex-row gap-4">
-                      <div className="w-full sm:w-40 aspect-[16/10] rounded-xl overflow-hidden shrink-0 border border-slate-200 bg-slate-100">
+                      <div className="w-full sm:w-44 aspect-[4/3] rounded-xl overflow-hidden shrink-0 border border-[#071A3A]/10 bg-slate-100">
                         <SafeImage
                           src={prop.image}
                           alt={prop.name}
@@ -319,14 +337,14 @@ export default function AdminDashboard() {
                             {prop.subLocation}
                           </span>
                           {prop.verifiedVideo && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F5E8C2] text-[#071A3A] text-[10px] font-bold">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F5E8C2] text-[#071A3A] text-[10px] font-bold">
                               <Video className="w-3 h-3 text-[#C9972B]" />
-                              Video Tour Attached
+                              Video Attached
                             </span>
                           )}
                         </div>
 
-                        <h3 className="font-serif-luxury text-lg font-semibold text-[#071A3A]">
+                        <h3 className="font-serif-luxury text-xl font-semibold text-[#071A3A]">
                           {prop.name}
                         </h3>
 
@@ -357,7 +375,7 @@ export default function AdminDashboard() {
                     <div className="flex items-center gap-2.5 shrink-0">
                       <button
                         onClick={() => approveProperty(prop.id)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         <span>Approve</span>
@@ -365,7 +383,7 @@ export default function AdminDashboard() {
 
                       <button
                         onClick={() => rejectProperty(prop.id)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
                       >
                         <XCircle className="w-4 h-4" />
                         <span>Reject</span>
@@ -378,23 +396,23 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {/* Bookings, Commissions & Transactions Ledger */}
+        {/* Transactions, Commissions & Cancellations Table */}
         {(activeSection === "all" || activeSection === "ledger") && (
-          <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <section className="bg-white rounded-2xl border border-[#071A3A]/10 shadow-xs overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#071A3A]/10 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-serif-luxury text-lg font-semibold text-[#071A3A]">
-                  Bookings, Commissions &amp; Transactions Ledger
+                <h2 className="font-serif-luxury text-xl font-semibold text-[#071A3A]">
+                  Transactions, Commissions &amp; Cancellations
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Full settlement transparency and live cancellation dispute
+                  12% GAVORA platform fee, 88% hotel payout, and cancellation
                   resolution.
                 </p>
               </div>
               {cancellationRequestsCount > 0 && (
                 <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">
-                  {cancellationRequestsCount} Cancellation{" "}
-                  {cancellationRequestsCount === 1 ? "Request" : "Requests"}
+                  {cancellationRequestsCount} Cancellation Request
+                  {cancellationRequestsCount > 1 ? "s" : ""}
                 </span>
               )}
             </div>
@@ -402,13 +420,13 @@ export default function AdminDashboard() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <tr className="bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-[#071A3A]/10">
                     <th className="py-3 px-5">Booking ID</th>
                     <th className="py-3 px-4">Property</th>
-                    <th className="py-3 px-4">Customer</th>
+                    <th className="py-3 px-4">Guest</th>
                     <th className="py-3 px-4">Gross Amount</th>
                     <th className="py-3 px-4">GAVORA (12%)</th>
-                    <th className="py-3 px-4">Partner Payout</th>
+                    <th className="py-3 px-4">Hotel Payout (88%)</th>
                     <th className="py-3 px-5 text-right">Status &amp; Action</th>
                   </tr>
                 </thead>
@@ -416,7 +434,7 @@ export default function AdminDashboard() {
                   {bookings.map((b) => (
                     <tr
                       key={b.id}
-                      className="hover:bg-slate-50/80 transition-colors"
+                      className="hover:bg-[#FAF6EE]/40 transition-colors"
                     >
                       <td className="py-3.5 px-5 font-mono text-xs font-bold text-[#C9972B]">
                         {b.id}
@@ -462,7 +480,7 @@ export default function AdminDashboard() {
                                 onClick={() =>
                                   resolveCancellation(b.id, "approve_refund")
                                 }
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                                className="px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
                               >
                                 Approve Refund
                               </button>
@@ -470,9 +488,9 @@ export default function AdminDashboard() {
                                 onClick={() =>
                                   resolveCancellation(b.id, "decline")
                                 }
-                                className="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                                className="px-2.5 py-1 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer"
                               >
-                                Keep Booking
+                                Decline
                               </button>
                             </div>
                           )}
@@ -486,25 +504,25 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {/* Analytics Breakdown */}
+        {/* Destination Demand Animated Framer Motion Bar Chart */}
         {(activeSection === "all" || activeSection === "analytics") && (
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Bookings by Destination */}
-            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs">
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-[#071A3A]/10 p-6 shadow-xs">
               <div className="flex items-center justify-between mb-5">
                 <div>
-                  <h2 className="font-serif-luxury text-lg font-semibold text-[#071A3A]">
-                    Booking Volume by Uttarakhand Destination
+                  <h2 className="font-serif-luxury text-xl font-semibold text-[#071A3A]">
+                    Destination Demand Bar Chart
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Live GMV distribution across active destinations
+                    Booking volume across Rishikesh, Mussoorie, Nainital, Jim
+                    Corbett &amp; Mukteshwar
                   </p>
                 </div>
                 <BarChart3 className="w-5 h-5 text-[#C9972B]" />
               </div>
 
               <div className="space-y-4">
-                {destinationBreakdown.map((item) => (
+                {destinationDemand.map((item, idx) => (
                   <div key={item.location} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-semibold">
                       <span className="text-[#071A3A] flex items-center gap-1.5">
@@ -519,10 +537,17 @@ export default function AdminDashboard() {
                         {formatINR(item.revenue)}
                       </span>
                     </div>
-                    <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#071A3A] to-[#C9972B] transition-all duration-500"
-                        style={{ width: `${item.pct}%` }}
+                    <div className="w-full h-3 rounded-full bg-[#FAF6EE] border border-[#071A3A]/8 overflow-hidden">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        whileInView={{ width: `${item.pct}%` }}
+                        viewport={{ once: true }}
+                        transition={{
+                          duration: 0.8,
+                          delay: idx * 0.08,
+                          ease: LUXURY_EASE,
+                        }}
+                        className="h-full rounded-full bg-gradient-to-r from-[#071A3A] to-[#C9972B]"
                       />
                     </div>
                   </div>
@@ -530,41 +555,46 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* Revenue Split */}
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs flex flex-col justify-between">
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-[#071A3A]/10 p-6 shadow-xs flex flex-col justify-between">
               <div>
-                <h2 className="font-serif-luxury text-lg font-semibold text-[#071A3A]">
-                  Platform Revenue Split
+                <h2 className="font-serif-luxury text-xl font-semibold text-[#071A3A]">
+                  Platform Economics Split
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Transparent settlement split per booking (zero hidden guest
-                  fees)
+                  Automated escrow distribution across every verified booking
                 </p>
 
-                {/* Stacked Bar */}
-                <div className="mt-6">
-                  <div className="w-full h-6 rounded-full overflow-hidden flex bg-slate-100 border border-slate-200">
-                    <div
-                      className="bg-[#071A3A] h-full flex items-center justify-center text-[10px] font-bold text-[#F5E8C2]"
-                      style={{ width: "88%" }}
-                    >
-                      88% Partner
-                    </div>
-                    <div
-                      className="bg-[#C9972B] h-full flex items-center justify-center text-[10px] font-bold text-[#071A3A]"
-                      style={{ width: "12%" }}
-                    >
-                      12%
-                    </div>
-                  </div>
+                <div className="mt-6 w-full h-6 rounded-full overflow-hidden flex bg-slate-100 border border-[#071A3A]/10">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    whileInView={{ width: "88%" }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.85, ease: LUXURY_EASE }}
+                    className="bg-[#071A3A] h-full flex items-center justify-center text-[10px] font-bold text-[#F5E8C2]"
+                  >
+                    88% Hotelier
+                  </motion.div>
+                  <motion.div
+                    initial={{ width: 0 }}
+                    whileInView={{ width: "12%" }}
+                    viewport={{ once: true }}
+                    transition={{
+                      duration: 0.85,
+                      delay: 0.15,
+                      ease: LUXURY_EASE,
+                    }}
+                    className="bg-[#C9972B] h-full flex items-center justify-center text-[10px] font-bold text-[#071A3A]"
+                  >
+                    12%
+                  </motion.div>
                 </div>
 
                 <div className="mt-6 space-y-3 text-sm">
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80">
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#F8FAFC] border border-[#071A3A]/10">
                     <div className="flex items-center gap-2.5">
                       <span className="w-3 h-3 rounded-full bg-[#071A3A]" />
                       <span className="font-medium text-slate-700">
-                        Partner Payouts (88%)
+                        Hotel Payouts (88%)
                       </span>
                     </div>
                     <span className="font-bold text-[#071A3A]">
@@ -572,7 +602,7 @@ export default function AdminDashboard() {
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-[#F5E8C2]/35 border border-[#C9972B]/40">
+                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF6EE] border border-[#C9972B]/40">
                     <div className="flex items-center gap-2.5">
                       <span className="w-3 h-3 rounded-full bg-[#C9972B]" />
                       <span className="font-medium text-[#071A3A]">
@@ -586,9 +616,9 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span>Hidden Customer Fee Charged</span>
-                <span className="font-bold text-emerald-700">₹0 (Guaranteed)</span>
+              <div className="mt-6 pt-4 border-t border-[#071A3A]/10 flex items-center justify-between text-xs text-slate-500">
+                <span>Hidden Customer Surcharge</span>
+                <span className="font-bold text-emerald-700">₹0 Guaranteed</span>
               </div>
             </div>
           </section>

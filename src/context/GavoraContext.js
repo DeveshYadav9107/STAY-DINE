@@ -26,6 +26,8 @@ export function GavoraProvider({ children }) {
   });
 
   const [selectedPropertyId, setSelectedPropertyId] = useState(null);
+  const [selectedPropertyInitialTab, setSelectedPropertyInitialTab] =
+    useState("photos"); // "photos" | "video"
   const [isBookingsDrawerOpen, setIsBookingsDrawerOpen] = useState(false);
   const [isAddPropertyOpen, setIsAddPropertyOpen] = useState(false);
   const [toast, setToast] = useState(null);
@@ -40,6 +42,11 @@ export function GavoraProvider({ children }) {
 
   const dismissToast = useCallback(() => {
     setToast(null);
+  }, []);
+
+  const openPropertyModal = useCallback((propertyId, initialTab = "photos") => {
+    setSelectedPropertyInitialTab(initialTab);
+    setSelectedPropertyId(propertyId);
   }, []);
 
   const updateSearchFilters = useCallback((updates) => {
@@ -70,8 +77,8 @@ export function GavoraProvider({ children }) {
         })
       );
       showToast(
-        "Inventory Updated",
-        "Room availability synced live with Customer Website."
+        "Inventory Synced",
+        "Availability status updated live on the Customer Showcase."
       );
     },
     [showToast]
@@ -96,7 +103,7 @@ export function GavoraProvider({ children }) {
       );
       showToast(
         "Tariff Updated",
-        "Nightly rate updated live across all GAVORA channels."
+        "Nightly rate updated across Customer View and Checkout."
       );
     },
     [showToast]
@@ -104,7 +111,7 @@ export function GavoraProvider({ children }) {
 
   const addPartnerProperty = useCallback(
     (form) => {
-      const numericPrice = Math.max(1000, Number(form.price) || 6500);
+      const numericPrice = Math.max(1000, Number(form.price) || 7500);
       const id = `prop-${Date.now()}`;
       const fallbackImg =
         DEFAULT_IMAGE_BY_TYPE[form.type] || DEFAULT_IMAGE_BY_TYPE.Resort;
@@ -114,39 +121,51 @@ export function GavoraProvider({ children }) {
               .split(",")
               .map((a) => a.trim())
               .filter(Boolean)
-          : form.amenities || ["Himalayan View", "High-Speed Wi-Fi"];
+          : form.amenities || ["Himalayan View", "High-Speed Fiber"];
+
+      const words = form.name.trim().split(/\s+/);
+      const mid = Math.ceil(words.length / 2);
+      const heroTitleLines =
+        words.length > 1
+          ? [words.slice(0, mid).join(" "), words.slice(mid).join(" ")]
+          : [form.name.trim()];
 
       const newProp = {
         id,
+        isHeroFeatured: false,
         name: form.name.trim(),
+        heroTitleLines,
         location: form.location,
         subLocation: form.subLocation?.trim() || `${form.location}, Uttarakhand`,
         type: form.type,
         price: numericPrice,
-        rating: 4.8,
+        rating: 4.9,
         reviewCount: 1,
         verifiedVideo: Boolean(form.verifiedVideo),
-        videoDuration: form.verifiedVideo ? "01:50" : "",
+        videoDuration: form.verifiedVideo ? "01:55" : "",
         videoAuditor: form.verifiedVideo
-          ? "Walkthrough Submitted · Pending Gavora Audit"
-          : "Photo Verification Submitted",
+          ? "Walkthrough Uploaded · Pending GAVORA Audit"
+          : "Photo Audit Submitted",
         status: "pending",
         ownerName: form.ownerName?.trim() || "Gavora Verified Partner",
         submittedAt: "Just now",
+        heroPoeticLine:
+          form.description.trim() ||
+          "Curated Uttarakhand luxury sanctuary submitted for on-site verification.",
         image: form.image?.trim() || fallbackImg,
         gallery: [form.image?.trim() || fallbackImg],
         description:
           form.description.trim() ||
-          "Curated luxury sanctuary in Uttarakhand featuring transparent tariffs and direct host verification.",
+          "Handcrafted Uttarakhand hospitality retreat offering transparent tariffs and direct verification.",
         amenities:
           amenitiesList.length > 0
             ? amenitiesList
-            : ["Himalayan View", "Breakfast Included", "High-Speed Wi-Fi"],
+            : ["Himalayan View", "Breakfast Included", "High-Speed Fiber"],
         rooms: [
           {
             id: `rm-${Date.now()}`,
             name: form.roomName?.trim() || "Signature Sanctuary Suite",
-            size: "480 sq.ft · Verified Layout",
+            size: "510 sq.ft · Verified Layout",
             price: numericPrice,
             availableCount: Number(form.availableCount) || 4,
             isAvailable: true,
@@ -156,8 +175,8 @@ export function GavoraProvider({ children }) {
 
       setProperties((prev) => [newProp, ...prev]);
       showToast(
-        "Property Submitted for Audit",
-        `${newProp.name} has entered the GAVORA HQ Approval Queue.`
+        "Submitted to GAVORA HQ",
+        `${newProp.name} is now in Admin HQ's Pending Approvals queue.`
       );
       return newProp;
     },
@@ -175,14 +194,14 @@ export function GavoraProvider({ children }) {
             ...prop,
             status: "approved",
             videoAuditor: prop.verifiedVideo
-              ? "Verified by Gavora HQ · Live"
-              : "Approved by Gavora HQ",
+              ? "Verified On-Site by GAVORA Team · Live"
+              : "Approved by GAVORA HQ",
           };
         })
       );
       showToast(
-        "Property Approved & Live",
-        `${approvedName || "Property"} is now visible on the Customer Website.`
+        "Property Published Live",
+        `${approvedName || "Listing"} is now live in the Curated Collection.`
       );
     },
     [showToast]
@@ -199,8 +218,8 @@ export function GavoraProvider({ children }) {
         })
       );
       showToast(
-        "Submission Declined",
-        `${rejectedName || "Property"} moved out of active review queue.`,
+        "Listing Declined",
+        `${rejectedName || "Listing"} removed from Pending Approvals.`,
         "warning"
       );
     },
@@ -227,7 +246,7 @@ export function GavoraProvider({ children }) {
       const nights = calculateNights(checkIn, checkOut);
       const breakdown = calculateBookingBreakdown(targetRoom.price, nights);
       const randomNum = Math.floor(5000 + Math.random() * 4900);
-      const bookingId = `GAV-2026-${randomNum}`;
+      const bookingId = `GVR-2026-${randomNum}`;
 
       const newBooking = {
         id: bookingId,
@@ -236,8 +255,8 @@ export function GavoraProvider({ children }) {
         location: targetProp.location,
         roomId: targetRoom.id,
         roomName: targetRoom.name,
-        guestName: guestName?.trim() || "Guest Traveler",
-        guestEmail: guestEmail?.trim() || "guest@gavora.in",
+        guestName: guestName?.trim() || "Aarav Malhotra",
+        guestEmail: guestEmail?.trim() || "aarav@gavora.in",
         checkIn,
         checkOut,
         nights,
@@ -276,8 +295,8 @@ export function GavoraProvider({ children }) {
       );
 
       showToast(
-        "Booking Confirmed!",
-        `ID ${bookingId} · ${targetProp.name} reserved transparently.`
+        "Reservation Confirmed",
+        `ID ${bookingId} · Synced live across My Bookings, Partner Portal & Admin HQ.`
       );
       return newBooking;
     },
@@ -292,8 +311,8 @@ export function GavoraProvider({ children }) {
         )
       );
       showToast(
-        "Cancellation Requested",
-        `Request logged for ${bookingId}. GAVORA HQ & Partner notified.`,
+        "Cancellation Logged",
+        `Request for ${bookingId} sent to Admin HQ for immediate resolution.`,
         "warning"
       );
     },
@@ -337,10 +356,10 @@ export function GavoraProvider({ children }) {
       }
 
       showToast(
-        action === "approve_refund" ? "Refund Processed" : "Booking Retained",
+        action === "approve_refund" ? "Refund Approved" : "Reservation Retained",
         action === "approve_refund"
-          ? `Full refund initiated for ${bookingId} and room inventory restored.`
-          : `Cancellation declined; ${bookingId} remains Confirmed.`
+          ? `Full refund processed for ${bookingId}; room inventory restored.`
+          : `${bookingId} remains Confirmed.`
       );
     },
     [bookings, showToast]
@@ -349,6 +368,11 @@ export function GavoraProvider({ children }) {
   const approvedProperties = useMemo(
     () => properties.filter((p) => p.status === "approved"),
     [properties]
+  );
+
+  const heroProperties = useMemo(
+    () => approvedProperties.filter((p) => p.isHeroFeatured).slice(0, 5),
+    [approvedProperties]
   );
 
   const pendingProperties = useMemo(
@@ -371,6 +395,7 @@ export function GavoraProvider({ children }) {
     setActiveRole,
     properties,
     approvedProperties,
+    heroProperties,
     pendingProperties,
     bookings,
     customerBookings,
@@ -379,7 +404,9 @@ export function GavoraProvider({ children }) {
     resetFilters,
     selectedProperty,
     selectedPropertyId,
+    selectedPropertyInitialTab,
     setSelectedPropertyId,
+    openPropertyModal,
     isBookingsDrawerOpen,
     setIsBookingsDrawerOpen,
     isAddPropertyOpen,
