@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --navy: #071A3A;
+  --gold: #C9972B;
+  --cream: #F5E8C2;
+  --slate-surface: #F8FAFC;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  background-color: #f8fafc;
+  color: #071a3a;
+  overflow-x: hidden;
+}
+
+.font-serif-luxury {
+  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+}
+
+/* Custom subtle scrollbars for luxury drawers/modals */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
