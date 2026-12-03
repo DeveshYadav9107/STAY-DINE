@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Video, Maximize2, EyeOff, Sparkles, Compass } from "lucide-react";
+import { Video, Maximize2, EyeOff, Sparkles, Compass, Mountain } from "lucide-react";
 import { useGavora } from "@/context/GavoraContext";
 import { formatINR } from "@/utils/formatters";
 import HeroNavbar from "@/components/customer/HeroNavbar";
@@ -11,53 +11,131 @@ import HeroCardDeck from "@/components/customer/HeroCardDeck";
 import SafeImage from "@/components/SafeImage";
 
 const AUTOPLAY_SEC = 6;
+const TRANSITION_LOCK_MS = 650;
 const LUXURY_EASE = [0.22, 1, 0.36, 1];
+
+function PortalBackgroundImage({ src, alt, animateFromPortal }) {
+  const [hasError, setHasError] = useState(false);
+
+  if (!src || hasError) {
+    return (
+      <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#041026] via-[#071A3A] to-[#0D244D]">
+        <Mountain className="w-12 h-12 text-[#C9972B] mb-2" />
+        <span className="font-serif-luxury text-2xl text-[#F5E8C2]">{alt}</span>
+      </div>
+    );
+  }
+
+  return (
+    <motion.img
+      src={src}
+      alt={alt}
+      onError={() => setHasError(true)}
+      initial={{ scale: animateFromPortal ? 1.2 : 1.03 }}
+      animate={{ scale: 1.03 }}
+      transition={{ duration: 1.1, ease: LUXURY_EASE }}
+      className="w-full h-full object-cover object-center"
+    />
+  );
+}
 
 export default function CinematicHero() {
   const { heroProperties, openPropertyModal, searchFilters } = useGavora();
+  const slides = heroProperties;
 
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [slideState, setSlideState] = useState({
+    activeIndex: 0,
+    prevIndex: 0,
+    hasTransitioned: false,
+  });
   const [isPaused, setIsPaused] = useState(false);
   const [isExploreMode, setIsExploreMode] = useState(false);
   const [activeHotspotIdx, setActiveHotspotIdx] = useState(0);
 
-  const safeIndex =
-    heroProperties.length > 0 ? activeIndex % heroProperties.length : 0;
-  const activeProp = heroProperties[safeIndex];
-
-  const goNext = useCallback(() => {
-    if (heroProperties.length <= 1) return;
-    setActiveIndex((prev) => (prev + 1) % heroProperties.length);
-  }, [heroProperties.length]);
-
-  const goPrev = useCallback(() => {
-    if (heroProperties.length <= 1) return;
-    setActiveIndex(
-      (prev) => (prev - 1 + heroProperties.length) % heroProperties.length
-    );
-  }, [heroProperties.length]);
+  const lockRef = useRef(false);
+  const lockTimerRef = useRef(null);
 
   useEffect(() => {
-    if (isPaused || isExploreMode || heroProperties.length <= 1) return;
-    const timer = setInterval(goNext, AUTOPLAY_SEC * 1000);
+    return () => {
+      if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+    };
+  }, []);
+
+  const totalSlides = slides.length;
+  const safeActiveIndex =
+    totalSlides > 0 ? slideState.activeIndex % totalSlides : 0;
+  const safePrevIndex =
+    totalSlides > 0 ? slideState.prevIndex % totalSlides : 0;
+
+  const activeSlide = slides[safeActiveIndex];
+  const prevSlide = slides[safePrevIndex];
+
+  const triggerSlideChange = useCallback(
+    (targetIdx) => {
+      if (totalSlides <= 1 || lockRef.current) return;
+      const normalizedTarget =
+        ((targetIdx % totalSlides) + totalSlides) % totalSlides;
+      if (normalizedTarget === safeActiveIndex) return;
+
+      lockRef.current = true;
+      if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+      lockTimerRef.current = setTimeout(() => {
+        lockRef.current = false;
+      }, TRANSITION_LOCK_MS);
+
+      setSlideState((curr) => ({
+        prevIndex: curr.activeIndex % totalSlides,
+        activeIndex: normalizedTarget,
+        hasTransitioned: true,
+      }));
+    },
+    [totalSlides, safeActiveIndex]
+  );
+
+  const goNext = useCallback(() => {
+    triggerSlideChange(safeActiveIndex + 1);
+  }, [triggerSlideChange, safeActiveIndex]);
+
+  const goPrev = useCallback(() => {
+    triggerSlideChange(safeActiveIndex - 1);
+  }, [triggerSlideChange, safeActiveIndex]);
+
+  // 6-second Autoplay Timer (pauses on deck hover or Explore Mode)
+  useEffect(() => {
+    if (isPaused || isExploreMode || totalSlides <= 1) return;
+    const timer = setInterval(() => {
+      goNext();
+    }, AUTOPLAY_SEC * 1000);
     return () => clearInterval(timer);
-  }, [isPaused, isExploreMode, heroProperties.length, goNext, safeIndex]);
+  }, [isPaused, isExploreMode, totalSlides, goNext, safeActiveIndex]);
 
-  if (!activeProp) return null;
+  // Circular upcoming queue of the remaining 4 slides starting from activeIndex + 1
+  const upcomingQueue = useMemo(() => {
+    if (totalSlides <= 1) return [];
+    return Array.from({ length: totalSlides - 1 }, (_, offset) => {
+      const slideIndex = (safeActiveIndex + 1 + offset) % totalSlides;
+      return {
+        slide: slides[slideIndex],
+        slideIndex,
+      };
+    });
+  }, [slides, safeActiveIndex, totalSlides]);
 
-  const availableRooms = activeProp.rooms.filter(
+  if (!activeSlide) return null;
+
+  const availableRooms = activeSlide.rooms.filter(
     (r) => r.isAvailable && r.availableCount > 0
   );
   const displayPrice =
     availableRooms.length > 0
       ? Math.min(...availableRooms.map((r) => r.price))
-      : activeProp.price;
+      : activeSlide.price;
   const isSoldOut = availableRooms.length === 0;
 
-  const titleLines = activeProp.heroTitleLines || [activeProp.name];
-  const hotspots = activeProp.hotspots || [
+  const titleLines = activeSlide.heroTitleLines || [activeSlide.name];
+  const hotspots = activeSlide.hotspots || [
     {
-      label: activeProp.subLocation,
+      label: activeSlide.subLocation,
       x: "42%",
       y: "48%",
       detail: "Uncut on-site video audited by GAVORA",
@@ -67,51 +145,65 @@ export default function CinematicHero() {
   const glassSearchKey = `${searchFilters.destination}-${searchFilters.checkIn}-${searchFilters.checkOut}-${searchFilters.guests}`;
 
   return (
-    <section className="min-h-screen relative overflow-hidden bg-[#041026] flex flex-col justify-between">
-      {/* Full-Screen Expanding Scene Background */}
-      <div className="absolute inset-0 z-0">
-        <AnimatePresence mode="sync">
-          <motion.div
-            key={activeProp.id}
-            initial={{
-              opacity: 0,
-              scale: 1.07,
-              clipPath: "inset(6% 4% 6% 4% round 28px)",
-            }}
-            animate={{
-              opacity: 1,
-              scale: 1,
-              clipPath: "inset(0% 0% 0% 0% round 0px)",
-            }}
-            exit={{ opacity: 0, scale: 1.02 }}
-            transition={{ duration: 0.95, ease: LUXURY_EASE }}
-            className="absolute inset-0"
-          >
-            <motion.div
-              animate={{ scale: [1, 1.06] }}
-              transition={{ duration: 10, ease: "linear" }}
-              className="w-full h-full"
-            >
-              <SafeImage
-                src={activeProp.image}
-                alt={activeProp.name}
-                className="w-full h-full object-cover object-center"
-                loading="eager"
-              />
-            </motion.div>
-          </motion.div>
-        </AnimatePresence>
+    <section className="relative min-h-screen overflow-hidden bg-[#041026] flex flex-col justify-between">
+      {/* LAYER 1: Previous Scene (z-0, static underneath -> pushes subtly back, zero black flash) */}
+      {prevSlide && (
+        <motion.div
+          key={`prev-layer-${prevSlide.id}-${safeActiveIndex}`}
+          initial={{ scale: 1, filter: "brightness(1)" }}
+          animate={
+            slideState.hasTransitioned
+              ? { scale: 0.96, filter: "brightness(0.65)" }
+              : { scale: 1, filter: "brightness(1)" }
+          }
+          transition={{ duration: 0.85, ease: LUXURY_EASE }}
+          className="absolute inset-0 z-0 pointer-events-none"
+        >
+          <SafeImage
+            src={prevSlide.image}
+            alt={prevSlide.name}
+            className="w-full h-full object-cover object-center"
+            loading="eager"
+          />
+        </motion.div>
+      )}
 
-        {/* Directional Vignette Overlays */}
-        <div
-          className={`absolute inset-0 transition-opacity duration-700 ${
-            isExploreMode
-              ? "bg-gradient-to-t from-[#041026]/75 via-transparent to-[#041026]/30"
-              : "bg-gradient-to-r from-[#041026]/92 via-[#071A3A]/58 to-[#041026]/35"
-          }`}
+      {/* LAYER 2: Newly Active Scene (z-10, center card portal clipPath expansion + counter-zoom) */}
+      <motion.div
+        key={activeSlide.id}
+        initial={
+          slideState.hasTransitioned
+            ? {
+              clipPath: "inset(20% 26% 20% 26% round 24px)",
+              opacity: 0.9,
+            }
+            : {
+              clipPath: "inset(0% 0% 0% 0% round 0px)",
+              opacity: 1,
+            }
+        }
+        animate={{
+          clipPath: "inset(0% 0% 0% 0% round 0px)",
+          opacity: 1,
+        }}
+        transition={{ duration: 0.85, ease: LUXURY_EASE }}
+        className="absolute inset-0 z-10 overflow-hidden pointer-events-none"
+      >
+        <PortalBackgroundImage
+          src={activeSlide.image}
+          alt={activeSlide.name}
+          animateFromPortal={slideState.hasTransitioned}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#041026]/90 via-transparent to-[#041026]/55" />
-      </div>
+      </motion.div>
+
+      {/* Directional Navy Vignette Overlays */}
+      <div
+        className={`absolute inset-0 z-10 pointer-events-none transition-opacity duration-700 ${isExploreMode
+            ? "bg-gradient-to-t from-[#071A3A]/70 via-transparent to-[#041026]/25"
+            : "bg-gradient-to-r from-[#071A3A]/85 via-[#071A3A]/35 to-transparent"
+          }`}
+      />
+      <div className="absolute inset-0 z-10 pointer-events-none bg-gradient-to-t from-[#071A3A]/80 via-transparent to-[#041026]/45" />
 
       {/* Floating Glass Navbar */}
       <HeroNavbar isExploreMode={isExploreMode} />
@@ -123,8 +215,8 @@ export default function CinematicHero() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.5 }}
-            className="absolute inset-0 z-20"
+            transition={{ duration: 0.45 }}
+            className="absolute inset-0 z-30"
           >
             {hotspots.map((spot, idx) => {
               const isSelected = activeHotspotIdx === idx;
@@ -164,12 +256,12 @@ export default function CinematicHero() {
               );
             })}
 
-            {/* Exit Explore Mode Floating Pill */}
             <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 text-center px-4">
               <div className="px-4 py-1.5 rounded-full bg-[#041026]/70 backdrop-blur-xl border border-white/15 text-xs text-[#F5E8C2]">
-                {activeProp.name} · {activeProp.subLocation}
+                {activeSlide.name} · {activeSlide.subLocation}
               </div>
               <button
+                type="button"
                 onClick={() => setIsExploreMode(false)}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#C9972B] hover:bg-[#D9AA40] text-[#071A3A] text-xs font-bold shadow-2xl cursor-pointer transition-colors"
               >
@@ -181,55 +273,60 @@ export default function CinematicHero() {
         )}
       </AnimatePresence>
 
-      {/* Main Editorial Hero Content + Bottom Stage */}
+      {/* Main Editorial Stage + Lower Deck/Search */}
       <motion.div
         animate={{
           opacity: isExploreMode ? 0 : 1,
           y: isExploreMode ? 24 : 0,
         }}
-        transition={{ duration: 0.5, ease: LUXURY_EASE }}
-        className={`relative z-20 max-w-7xl mx-auto w-full px-4 sm:px-8 pt-10 pb-8 sm:pb-10 flex-1 flex flex-col justify-between gap-10 ${
-          isExploreMode ? "pointer-events-none" : ""
-        }`}
+        transition={{ duration: 0.45, ease: LUXURY_EASE }}
+        className={`relative z-20 max-w-7xl mx-auto w-full px-4 sm:px-8 pt-8 pb-8 sm:pb-10 flex-1 flex flex-col justify-between gap-8 ${isExploreMode ? "pointer-events-none" : ""
+          }`}
       >
-        {/* Left Editorial Content */}
-        <div className="max-w-3xl my-auto pt-4">
+        {/* Synced Left Editorial Masked Reveal */}
+        <div className="max-w-3xl my-auto pt-2">
           <AnimatePresence mode="wait">
             <motion.div
-              key={activeProp.id}
+              key={activeSlide.id}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.45, ease: LUXURY_EASE }}
+              exit={{ opacity: 0, transition: { duration: 0.25 } }}
             >
-              {/* Eyebrow Pill */}
-              <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, ease: LUXURY_EASE }}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#071A3A]/70 backdrop-blur-xl border border-[#C9972B]/45 text-[11px] font-semibold tracking-[0.2em] uppercase text-[#F5E8C2]"
-              >
-                <Sparkles className="w-3 h-3 text-[#C9972B]" />
-                <span>
-                  UTTARAKHAND • VERIFIED STAY • {activeProp.rating.toFixed(1)} ★
-                </span>
-              </motion.div>
+              {/* Eyebrow Mask */}
+              <div className="overflow-hidden">
+                <motion.div
+                  initial={{ y: "100%", opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: "-40%", opacity: 0 }}
+                  transition={{ duration: 0.55, ease: LUXURY_EASE }}
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#071A3A]/75 backdrop-blur-xl border border-[#C9972B]/45 text-[11px] font-semibold tracking-[0.2em] uppercase text-[#F5E8C2]"
+                >
+                  <Sparkles className="w-3 h-3 text-[#C9972B]" />
+                  <span>
+                    UTTARAKHAND • {activeSlide.location.toUpperCase()} •{" "}
+                    {activeSlide.rating.toFixed(1)} ★
+                  </span>
+                </motion.div>
+              </div>
 
               {/* Oversized Masked Display Title */}
               <h1 className="mt-5 font-serif-luxury text-5xl sm:text-6xl md:text-7xl font-semibold text-[#F5E8C2] leading-[0.98] tracking-tight">
                 {titleLines.map((line, idx) => (
-                  <span key={line + idx} className="block overflow-hidden py-0.5">
+                  <span
+                    key={`${activeSlide.id}-${line}-${idx}`}
+                    className="block overflow-hidden py-0.5"
+                  >
                     <motion.span
-                      initial={{ y: 48, opacity: 0 }}
+                      initial={{ y: "100%", opacity: 0 }}
                       animate={{ y: 0, opacity: 1 }}
+                      exit={{ y: "-40%", opacity: 0 }}
                       transition={{
-                        duration: 0.65,
-                        delay: 0.08 * idx,
+                        duration: 0.6,
+                        delay: 0.08 * (idx + 1),
                         ease: LUXURY_EASE,
                       }}
-                      className={`block ${
-                        idx === titleLines.length - 1 ? "italic font-medium" : ""
-                      }`}
+                      className={`block ${idx === titleLines.length - 1 ? "italic font-medium" : ""
+                        }`}
                     >
                       {line}
                     </motion.span>
@@ -237,18 +334,36 @@ export default function CinematicHero() {
                 ))}
               </h1>
 
-              {/* Poetic 1-Line Description + Transparent Tariff Badge */}
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.2, ease: LUXURY_EASE }}
-                className="mt-4 space-y-3"
-              >
-                <p className="text-sm sm:text-base text-slate-200/90 max-w-xl leading-relaxed">
-                  {activeProp.heroPoeticLine}
-                </p>
+              {/* Poetic Subtitle Mask */}
+              <div className="overflow-hidden mt-4">
+                <motion.p
+                  initial={{ y: "100%", opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: "-40%", opacity: 0 }}
+                  transition={{
+                    duration: 0.55,
+                    delay: 0.08 * (titleLines.length + 1),
+                    ease: LUXURY_EASE,
+                  }}
+                  className="text-sm sm:text-base text-slate-200/95 max-w-xl leading-relaxed"
+                >
+                  {activeSlide.heroPoeticLine}
+                </motion.p>
+              </div>
 
-                <div className="inline-flex flex-wrap items-center gap-2.5 text-xs">
+              {/* Transparent Rate Badge Mask */}
+              <div className="overflow-hidden mt-3">
+                <motion.div
+                  initial={{ y: "100%", opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: "-40%", opacity: 0 }}
+                  transition={{
+                    duration: 0.55,
+                    delay: 0.08 * (titleLines.length + 2),
+                    ease: LUXURY_EASE,
+                  }}
+                  className="inline-flex flex-wrap items-center gap-2.5 text-xs"
+                >
                   <span className="px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[#F5E8C2] font-semibold">
                     {isSoldOut
                       ? "Currently Sold Out · Check Alternate Dates"
@@ -258,19 +373,23 @@ export default function CinematicHero() {
                     &ldquo;See the real stay. Know the real price. Book with
                     confidence.&rdquo;
                   </span>
-                </div>
-              </motion.div>
+                </motion.div>
+              </div>
 
               {/* Action Row */}
               <motion.div
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.28, ease: LUXURY_EASE }}
+                transition={{
+                  duration: 0.55,
+                  delay: 0.08 * (titleLines.length + 2.5),
+                  ease: LUXURY_EASE,
+                }}
                 className="mt-6 flex flex-wrap items-center gap-3"
               >
                 <button
                   type="button"
-                  onClick={() => openPropertyModal(activeProp.id, "video")}
+                  onClick={() => openPropertyModal(activeSlide.id, "video")}
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#C9972B] hover:bg-[#D9AA40] text-[#071A3A] text-xs sm:text-sm font-bold shadow-xl shadow-[#C9972B]/25 transition-all cursor-pointer"
                 >
                   <Video className="w-4 h-4" />
@@ -283,32 +402,33 @@ export default function CinematicHero() {
                     setActiveHotspotIdx(0);
                     setIsExploreMode(true);
                   }}
-                  className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-white/10 hover:bg-white/18 backdrop-blur-xl border border-white/20 text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-xl border border-white/20 text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer"
                 >
                   <Maximize2 className="w-4 h-4 text-[#C9972B]" />
                   <span>Explore Mode</span>
                 </button>
 
-                <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] text-slate-300/80 ml-1">
+                <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] text-slate-300/85 ml-1">
                   <Compass className="w-3.5 h-3.5 text-[#C9972B]" />
-                  <span>{activeProp.subLocation}</span>
+                  <span>{activeSlide.subLocation}</span>
                 </span>
               </motion.div>
             </motion.div>
           </AnimatePresence>
         </div>
 
-        {/* Lower Hero Stage: Frosted Glass Search Bar (Left) + Expanding Card Deck (Right) */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 items-end gap-6">
-          <div className="xl:col-span-6">
+        {/* Lower Stage: Left Glass Search Bar (z-20) + Right Shuffling Card Deck (z-30) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-end gap-6">
+          <div className="lg:col-span-6 order-2 lg:order-1">
             <GlassSearchBar key={glassSearchKey} />
           </div>
 
-          <div className="xl:col-span-6">
+          <div className="lg:col-span-6 order-1 lg:order-2">
             <HeroCardDeck
-              properties={heroProperties}
-              activeIndex={safeIndex}
-              onSelectIndex={(idx) => setActiveIndex(idx)}
+              upcomingQueue={upcomingQueue}
+              activeIndex={safeActiveIndex}
+              totalSlides={totalSlides}
+              onSelectSlide={triggerSlideChange}
               onPrev={goPrev}
               onNext={goNext}
               isPaused={isPaused}
